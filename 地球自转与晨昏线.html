@@ -190,6 +190,120 @@
     #note{max-width:80%;}
     .ps-arrow{display:none;}
   }
+
+  /* ================= 手机（竖屏）单列布局 ================= */
+  @media (max-width:720px){
+    html,body{height:auto;}
+    body{
+      overflow-x:hidden;overflow-y:auto;
+      -webkit-text-size-adjust:100%;
+      padding-bottom:env(safe-area-inset-bottom);
+    }
+    #app{height:auto;min-height:100vh;min-height:100dvh;}
+
+    header{padding:10px 12px 0;}
+    h1{font-size:19px;letter-spacing:.06em;}
+    .sub{font-size:11px;line-height:1.5;margin-top:4px;}
+
+    /* 地球在上，观察窗在下 */
+    #body{flex:1 1 auto;flex-direction:column;min-height:0;}
+    #stage{flex:1 1 auto;min-height:290px;}
+    #note{
+      left:7px;right:7px;bottom:5px;max-width:none;
+      font-size:10.5px;line-height:1.5;padding:5px 9px 6px;border-radius:7px;
+    }
+
+    /* 观察窗：横向卡片 */
+    #moonWin{width:100%;padding:8px 10px 0;justify-content:flex-start;}
+    .mw-card{
+      display:grid;
+      grid-template-columns:82px minmax(0,1fr);
+      grid-template-areas:
+        "title title"
+        "moon  phase"
+        "moon  slider";
+      gap:2px 12px;align-items:center;
+      padding:9px 11px 10px;border-radius:14px;
+    }
+    .mw-title{grid-area:title;font-size:12px;text-align:left;margin-bottom:2px;}
+    #moonView{grid-area:moon;width:82px;height:82px;justify-self:start;border-radius:10px;}
+    .mw-phase{grid-area:phase;align-items:flex-start;gap:1px;}
+    .mw-phase b{font-size:17px;}
+    .mw-sub{font-size:10.5px;gap:5px;justify-content:flex-start;}
+    .mw-slider{grid-area:slider;gap:2px;}
+    .mw-slider span{display:block;font-size:10.5px;}
+    #moonRot{height:18px;}
+
+    /* 月相条：可横向滑动，不撑破页面 */
+    #phaseStrip{
+      justify-content:flex-start;
+      padding:6px 0 0;
+      overflow-x:auto;overflow-y:hidden;
+      -webkit-overflow-scrolling:touch;
+      scrollbar-width:none;
+    }
+    #phaseStrip::-webkit-scrollbar{display:none;}
+    .ps-inner{
+      margin:0 auto;flex:0 0 auto;width:max-content;
+      gap:0;padding:5px 8px 6px;border-radius:13px;
+    }
+    .ps-item{padding:3px 5px 2px;border-radius:9px;}
+    .ps-item canvas{width:26px;height:26px;}
+    .ps-item span{font-size:9.5px;}
+    .ps-arrow{display:none;}
+
+    /* 控制区：播放/暂停/重置一行，滑块一行，视图按钮一行 */
+    #controls{gap:7px;padding:8px 10px 12px;align-items:stretch;}
+    .btn{
+      flex:1 1 0;min-width:0;min-height:46px;
+      font-size:14px;padding:10px 4px;border-radius:11px;
+    }
+    .vsep{display:none;}
+    .slider-wrap{flex:1 1 100%;padding:6px 12px 8px;border-radius:12px;gap:4px;}
+    .slider-top span{font-size:11.5px;}
+    .slider-top b{font-size:14px;}
+    input[type=range]{width:100%;height:28px;}
+    .btn.ghost{
+      flex:0 0 auto;min-height:0;
+      font-size:12px;padding:8px 14px;border-radius:10px;
+    }
+  }
+
+  /* 小屏（≤400）：把月相条压到一屏放得下，卡片更紧凑 */
+  @media (max-width:400px){
+    .ps-inner{padding:4px 6px 5px;border-radius:12px;}
+    .ps-item{padding:2px 3px;border-radius:8px;}
+    .ps-item canvas{width:22px;height:22px;}
+    .ps-item span{font-size:9px;letter-spacing:-.02em;}
+    #note{font-size:10px;line-height:1.45;padding:4px 8px 5px;}
+    .nx{display:none;}
+    .mw-card{grid-template-columns:70px minmax(0,1fr);gap:2px 10px;padding:8px 9px 9px;}
+    #moonView{width:70px;height:70px;}
+    .mw-title{font-size:11px;}
+    .mw-phase b{font-size:16px;}
+    .mw-sub{font-size:10px;}
+    .btn{font-size:13px;min-height:44px;}
+  }
+
+  /* 手机横屏 / 矮屏：压缩纵向占用 */
+  @media (max-height:520px) and (min-width:520px){
+    header{padding:6px 14px 0;}
+    h1{font-size:17px;}
+    .sub{display:none;}
+    #note{
+      left:8px;bottom:4px;max-width:46%;
+      font-size:10px;line-height:1.45;padding:4px 8px 5px;border-radius:6px;
+    }
+    #controls{padding:5px 12px 7px;gap:8px;}
+    .btn{font-size:13px;padding:8px 16px;min-height:0;}
+    .btn.ghost{font-size:11px;padding:6px 10px;}
+    .slider-wrap{padding:4px 12px 6px;gap:2px;}
+    #phaseStrip{padding:2px 8px 0;}
+    .ps-inner{padding:3px 10px 4px;}
+    .ps-item canvas{width:24px;height:24px;}
+    .ps-item{padding:2px 5px;}
+    .ps-item span{font-size:9px;}
+  }
 </style>
 </head>
 <body>
@@ -205,7 +319,7 @@
       <canvas id="scene"></canvas>
       <div id="note">
         <b>说明：</b>这是春分/秋分附近的简化模型，图中大小和距离不按真实比例。<br>
-        （大陆轮廓、月球大小与轨道均为示意性简化）
+        <span class="nx">（大陆轮廓、月球大小与轨道均为示意性简化）</span>
       </div>
     </div>
 
@@ -763,13 +877,45 @@
     let lx, align;
     if (moonSX + need + fs * 1.9 > W - 4) { lx = moonSX - need; align = "right"; }
     else { lx = moonSX + need; align = "left"; }
-    const ly = Math.min(H - fs * 0.8, Math.max(fs * 0.8, moonSY - moonPix * 0.5));
+
+    let ly = Math.min(H - fs * 0.8, Math.max(fs * 0.8, moonSY - moonPix * 0.5));
+
+    // “太阳光”标签占了右上角，月球经过附近时错开，避免两个标签叠字
+    const sunFs = fsBase() * 1.08;
+    const sunCx = W - Math.max(26, W * 0.018) - 6;
+    const sunCy = cy - 0.74 * R - Math.max(24, R * 0.10);
+    const pad = fs * 0.55;
+    const sx0 = sunCx - sunFs * 3.1 - pad, sx1 = sunCx + pad;
+    const sy0 = sunCy - sunFs * 0.85 - pad, sy1 = sunCy + sunFs * 0.85 + pad;
+
+    const lw = fs * 1.95;
+    const hits = (yy) => {
+      const x0 = align === "right" ? lx - lw : lx;
+      const x1 = x0 + lw;
+      const y0 = yy - fs * 0.65, y1 = yy + fs * 0.65;
+      return x0 < sx1 && x1 > sx0 && y0 < sy1 && y1 > sy0;
+    };
+
+    if (hits(ly)) {
+      // 先试月球正下方
+      const below = moonSY + moonPix + fs * 0.85;
+      if (below < H - fs * 0.6 && !hits(below)) {
+        ly = below;
+      } else {
+        // 再退到月球左侧往下一点
+        lx = moonSX - moonPix - fs * 0.85;
+        align = "right";
+        ly = Math.min(H - fs * 0.8, Math.max(fs * 0.8, moonSY + moonPix + fs * 0.85));
+      }
+    }
     label("月球", lx, ly, fs, "#28496f", align);
   }
 
   /* ================= 文字标注 ================= */
   function fsBase() {
-    return Math.max(17, Math.min(28, R * 0.082));
+    const base = Math.max(W < 640 ? 15 : 17, Math.min(28, R * 0.082));
+    // 画布很矮时（手机横屏等）等比缩小标签，避免小地球上文字过大互相挤压
+    return H < 300 ? Math.max(9.5, base * 0.82) : base;
   }
 
   function label(text, x, y, size, color, align) {
@@ -838,7 +984,7 @@
     cv.height = Math.round(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
-    R = Math.max(90, Math.min(H * 0.30, (W * 0.56 - 12) / (MOON_D + MOON_R)));
+    R = Math.max(80, Math.min(H * 0.30, (W * 0.56 - 12) / (MOON_D + MOON_R)));
     cx = W * 0.44;
     cy = H * 0.50;
     dirty = true;
