@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>地球自转与晨昏线</title>
+<style>
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;}
+  body{
+    background:radial-gradient(120% 100% at 18% 0%,#fcfdff 0%,#eef4fa 55%,#e3ecf5 100%);
+    color:#0f2233;
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,-apple-system,"Segoe UI",sans-serif;
+    overflow:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  #app{height:100%;display:flex;flex-direction:column;}
+  #body{flex:1 1 auto;display:flex;flex-direction:row;min-height:0;}
+  header{flex:0 0 auto;text-align:center;padding:12px 18px 2px;}
+  h1{
+    margin:0;font-size:clamp(21px,2.2vw,33px);font-weight:800;
+    letter-spacing:.09em;color:#10304c;
+  }
+  .sub{
+    margin:7px 0 0;font-size:clamp(12px,1.15vw,16px);
+    color:#5d7589;letter-spacing:.02em;
+  }
+  #stage{position:relative;flex:1 1 auto;min-width:0;min-height:0;overflow:hidden;}
+  #scene{
+    display:block;position:absolute;left:0;top:0;width:100%;height:100%;
+    touch-action:none;cursor:grab;
+  }
+  #note{
+    position:absolute;left:14px;bottom:10px;max-width:52%;
+    font-size:clamp(12px,1.05vw,15px);line-height:1.5;color:#6f8497;
+    background:rgba(255,255,255,.74);border:1px solid rgba(190,210,226,.7);
+    border-radius:8px;padding:6px 10px;pointer-events:none;
+  }
+  #note b{font-weight:600;color:#5b7286;}
+
+  /* ---------- 地球视角观察窗 ---------- */
+  #moonWin{
+    flex:0 0 auto;width:clamp(196px,18vw,292px);
+    display:flex;flex-direction:column;justify-content:center;
+    padding:8px clamp(12px,1.1vw,20px) 18px 0;
+  }
+  .mw-card{
+    background:rgba(255,255,255,.86);
+    border:1px solid rgba(184,206,224,.9);
+    border-radius:18px;
+    box-shadow:0 8px 24px rgba(20,60,100,.10);
+    padding:12px 13px 12px;
+    display:flex;flex-direction:column;gap:9px;
+  }
+  .mw-title{
+    font-size:clamp(12px,1.1vw,17px);font-weight:800;color:#1c4162;
+    text-align:center;line-height:1.3;letter-spacing:.02em;
+    text-wrap:balance;
+  }
+  #moonView{display:block;width:100%;height:auto;border-radius:14px;}
+  /* 观察窗下方的月相名称 */
+  .mw-phase{
+    display:flex;flex-direction:column;align-items:center;gap:3px;
+    padding:1px 0 0;
+  }
+  .mw-phase b{
+    font-size:clamp(20px,1.85vw,28px);font-weight:800;color:#1f6fa8;
+    letter-spacing:.08em;line-height:1.1;
+  }
+  .mw-sub{
+    display:flex;align-items:baseline;justify-content:center;gap:7px;
+    font-size:clamp(11.5px,.95vw,14px);color:#6d8397;line-height:1.3;
+    flex-wrap:wrap;
+  }
+  .mw-sub span+span::before{content:"·";margin-right:7px;color:#a8bccd;}
+  .mw-sub span:last-child{font-variant-numeric:tabular-nums;color:#71889b;}
+  .mw-slider{display:flex;flex-direction:column;gap:3px;}
+  .mw-slider span{font-size:clamp(12px,1vw,14px);color:#6d8397;line-height:1.3;}
+  #moonRot{width:100%;height:20px;}
+  #moonRot::-webkit-slider-runnable-track{
+    height:7px;border-radius:4px;
+    background:linear-gradient(90deg,#0a1730,#22375f 25%,#8fb8d8 50%,#f3d79b 75%,#ffd68a 100%);
+    border:1px solid rgba(120,150,175,.35);
+  }
+  #moonRot::-webkit-slider-thumb{
+    -webkit-appearance:none;width:18px;height:18px;border-radius:50%;
+    background:#fff;border:3px solid #1f6fa8;margin-top:-6.5px;
+    box-shadow:0 2px 6px rgba(10,40,70,.3);
+  }
+  #moonRot::-moz-range-track{
+    height:7px;border-radius:4px;
+    background:linear-gradient(90deg,#0a1730,#22375f 25%,#8fb8d8 50%,#f3d79b 75%,#ffd68a 100%);
+  }
+  #moonRot::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid #1f6fa8;}
+  /* ---------- 底部月相变化条 ---------- */
+  #phaseStrip{
+    flex:0 0 auto;display:flex;justify-content:center;align-items:center;
+    padding:3px 12px 0;
+  }
+  .ps-inner{
+    display:flex;align-items:center;justify-content:center;
+    gap:clamp(2px,.45vw,9px);
+    background:rgba(255,255,255,.62);
+    border:1px solid rgba(190,210,226,.8);
+    border-radius:16px;
+    padding:7px clamp(10px,1.1vw,18px) 8px;
+    max-width:100%;
+  }
+  .ps-item{
+    flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:2px;
+    padding:4px clamp(8px,.7vw,12px) 3px;border:0;border-radius:11px;
+    background:transparent;font-family:inherit;cursor:pointer;
+    transition:background .15s,box-shadow .15s;
+  }
+  .ps-item canvas{display:block;width:clamp(26px,2.5vw,39px);height:clamp(26px,2.5vw,39px);}
+  .ps-item span{
+    font-size:clamp(11px,1vw,15px);color:#5f7789;line-height:1.15;white-space:nowrap;
+  }
+  .ps-item:hover{background:rgba(255,255,255,.85);}
+  .ps-item.active{background:#eaf4fc;box-shadow:inset 0 0 0 2px #1f6fa8,0 4px 10px rgba(31,111,168,.16);}
+  .ps-item.active span{color:#1f6fa8;font-weight:800;}
+  .ps-arrow{
+    flex:0 0 auto;color:#94afc6;font-size:clamp(13px,1.15vw,18px);
+    line-height:1;user-select:none;
+  }
+  #controls{
+    flex:0 0 auto;display:flex;align-items:center;justify-content:center;
+    gap:clamp(10px,1.2vw,20px);flex-wrap:wrap;
+    padding:8px 18px 12px;
+  }
+  .btn{
+    font-family:inherit;font-size:clamp(17px,1.6vw,24px);font-weight:600;
+    padding:14px 30px;border-radius:14px;cursor:pointer;
+    border:2px solid #cfe0ee;background:#fff;color:#12405f;
+    box-shadow:0 2px 0 #dbe7f1,0 6px 14px rgba(20,60,100,.07);
+    transition:background .15s,border-color .15s,color .15s,transform .08s;
+    line-height:1;
+  }
+  .btn:hover{background:#f5faff;border-color:#a3c6df;}
+  .btn:active{transform:translateY(1px);}
+  .btn.active{background:#1f6fa8;border-color:#1f6fa8;color:#fff;box-shadow:0 4px 14px rgba(31,111,168,.33);}
+  .btn.ghost{
+    font-size:clamp(13px,1.15vw,16px);padding:9px 15px;font-weight:500;
+    color:#3f5f79;border-color:#dbe6ef;background:rgba(255,255,255,.6);box-shadow:none;
+  }
+  .btn.ghost:hover{background:#fff;border-color:#bcd3e5;}
+  .slider-wrap{
+    display:flex;flex-direction:column;gap:6px;
+    background:rgba(255,255,255,.72);border:1px solid rgba(190,210,226,.8);
+    border-radius:14px;padding:8px 18px 10px;
+  }
+  .slider-top{display:flex;justify-content:space-between;align-items:baseline;gap:14px;}
+  .slider-top span{font-size:clamp(13px,1.15vw,16px);color:#4a6579;letter-spacing:.02em;}
+  .slider-top b{font-size:clamp(15px,1.4vw,19px);color:#1f6fa8;font-variant-numeric:tabular-nums;}
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;background:transparent;
+    width:clamp(220px,32vw,420px);height:30px;margin:0;cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-runnable-track{
+    height:9px;border-radius:5px;
+    background:linear-gradient(90deg,#0b1a33 0%,#23497a 24%,#9ec9e8 50%,#ffe1a3 74%,#f3c15a 100%);
+    border:1px solid rgba(120,150,175,.35);
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:28px;height:28px;border-radius:50%;
+    background:#fff;border:4px solid #1f6fa8;margin-top:-10px;
+    box-shadow:0 2px 7px rgba(10,40,70,.3);
+  }
+  input[type=range]::-moz-range-track{
+    height:9px;border-radius:5px;
+    background:linear-gradient(90deg,#0b1a33 0%,#23497a 24%,#9ec9e8 50%,#ffe1a3 74%,#f3c15a 100%);
+  }
+  input[type=range]::-moz-range-thumb{
+    width:22px;height:22px;border-radius:50%;background:#fff;border:4px solid #1f6fa8;
+    box-shadow:0 2px 7px rgba(10,40,70,.3);
+  }
+  .vsep{width:1px;height:34px;background:rgba(160,185,205,.55);}
+  @media (max-width:1400px){
+    #phasePct{display:none;}
+  }
+  @media (max-width:900px){
+    #moonWin{width:clamp(148px,23vw,204px);}
+    .mw-title{font-size:12px;}
+    .mw-phase b{font-size:18px;}
+    .mw-sub{font-size:11px;gap:5px;}
+    .mw-slider span{display:none;}
+  }
+  @media (max-width:760px){
+    .vsep{display:none;}
+    #note{max-width:80%;}
+    .ps-arrow{display:none;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <h1>地球自转与晨昏线</h1>
+    <p class="sub">按住地球上下拖动 → 切换观察角度 ｜ 拖动月球 → 看月相变化 ｜ 阳光方向固定，只有地球在转</p>
+  </header>
+
+  <div id="body">
+    <div id="stage">
+      <canvas id="scene"></canvas>
+      <div id="note">
+        <b>说明：</b>这是春分/秋分附近的简化模型，图中大小和距离不按真实比例。<br>
+        （大陆轮廓、月球大小与轨道均为示意性简化）
+      </div>
+    </div>
+
+    <aside id="moonWin">
+      <div class="mw-card">
+        <div class="mw-title">从地球上看，月亮是这样的</div>
+        <canvas id="moonView" width="200" height="200"></canvas>
+        <div class="mw-phase">
+          <b id="phaseName">峨眉月</b>
+          <div class="mw-sub">
+            <span id="phaseDesc">细细的弯月，亮面朝右</span>
+            <span id="phasePct">照亮 15%</span>
+          </div>
+        </div>
+        <div class="mw-slider">
+          <span>月球位置（拖动滑块或月球）</span>
+          <input id="moonRot" type="range" min="0" max="360" step="1" value="50" aria-label="月球公转位置">
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div id="phaseStrip">
+    <div class="ps-inner" id="psInner" role="list" aria-label="月相变化顺序"></div>
+  </div>
+
+  <div id="controls">
+    <button class="btn" id="btnPlay" type="button">▶ 播放</button>
+    <button class="btn" id="btnPause" type="button">⏸ 暂停</button>
+    <button class="btn" id="btnReset" type="button">⟲ 重置</button>
+
+    <div class="vsep"></div>
+
+    <div class="slider-wrap">
+      <div class="slider-top">
+        <span>自转位置（可手动拨动）</span>
+        <b id="degOut">0°</b>
+      </div>
+      <input id="rot" type="range" min="0" max="360" step="0.5" value="0" aria-label="自转位置">
+    </div>
+
+    <div class="vsep"></div>
+
+    <button class="btn ghost" id="btnSide" type="button">侧视图</button>
+    <button class="btn ghost" id="btnTop" type="button">俯视图</button>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ================= 基础常量与画布 ================= */
+  const PI = Math.PI, TWO_PI = PI * 2, HALF_PI = PI / 2, RAD = PI / 180, INV2PI = 1 / TWO_PI;
+  const SPEED = TWO_PI / 12;          // 一整圈约 12 秒
+  const ELEV_MIN = 28 * RAD, ELEV_MAX = 46 * RAD;
+  const INIT_ELEV = 32 * RAD;
+
+  const cv = document.getElementById("scene");
+  const ctx = cv.getContext("2d", { alpha: false });
+  const stage = document.getElementById("stage");
+  const noteEl = document.getElementById("note");
+
+  let W = 800, H = 600, DPR = 1, cx = 320, cy = 300, R = 220;
+  let ce = 1, se = 0;                 // cos/sin(仰角)
+
+  let spin = 0;                       // 地球自转角（弧度）
+  let elev = INIT_ELEV;               // 相机仰角（弧度）
+  let elevTarget = INIT_ELEV;
+  let playing = false;
+  let dirty = true;
+
+  /* 月球：公转角 0 = 位于地球与太阳之间（新月），逆时针公转 */
+  const MOON_D = 1.62;              // 轨道半径（以地球半径为单位；示意，非真实比例）
+  const MOON_R = 0.17;              // 月球半径
+  const MOON_INC = 16 * RAD;        // 轨道面相对黄道的倾角（示意，让轨道不至于太扁）
+  const MOON_INIT = 50 * RAD;
+  const MCI = Math.cos(MOON_INC), MSI = Math.sin(MOON_INC);
+  let moonA = MOON_INIT;
+  let moonSX = 0, moonSY = 0, moonDepth = 0, moonPix = 30, moonVA = 0;
+
+  /* ================= 快速 atan2（查表） ================= */
+  const ATAN_N = 2048;
+  const atanTab = new Float32Array(ATAN_N + 1);
+  for (let i = 0; i <= ATAN_N; i++) atanTab[i] = Math.atan(i / ATAN_N);
+
+  function fastAtan2(ay, ax) {
+    const sy = ay < 0 ? -1 : 1, sx = ax < 0 ? -1 : 1;
+    const y = sy * ay, x = sx * ax;
+    if (x === 0 && y === 0) return 0;
+    let ang;
+    if (y <= x) ang = atanTab[((y / x) * ATAN_N) | 0];
+    else ang = HALF_PI - atanTab[((x / y) * ATAN_N) | 0];
+    if (sx < 0) ang = PI - ang;
+    if (sy < 0) ang = -ang;
+    return ang;
+  }
+
+  /* ================= 地球贴图（等面积行映射） ================= */
+  const TEXW = 1024, TEXH = 512;
+  let texData = null;
+
+  const px2 = (lon, lat) => [
+    (lon / 360 + 0.5) * TEXW,
+    (1 - Math.sin(lat * RAD)) * 0.5 * TEXH
+  ];
+
+  const LAND = [
+    // 北美洲（含中美洲）
+    ["#c9b78d", [-168,65,-164,69,-156,71,-144,70,-130,70,-115,69,-100,69,-85,68,-80,64,-78,58,-72,55,-78,52,-72,47,-66,45,-60,47,-66,44,-70,42,-74,40,-76,36,-81,32,-80,26,-83,25,-85,30,-89,29,-94,29,-97,26,-97,21,-94,18,-91,16,-87,16,-83,10,-80,9,-77,8,-83,9,-87,13,-92,14,-96,16,-105,20,-110,24,-114,28,-117,32,-122,37,-124,42,-124,48,-131,54,-136,58,-145,60,-152,58,-158,56,-165,60]],
+    // 南美洲
+    ["#c2b184", [-77,8,-72,11,-64,10,-60,8,-52,5,-50,0,-44,-2,-38,-5,-35,-8,-39,-13,-40,-20,-48,-25,-48,-28,-54,-34,-57,-38,-62,-40,-65,-45,-68,-50,-70,-55,-73,-53,-75,-48,-73,-42,-73,-37,-71,-30,-70,-20,-75,-15,-78,-8,-81,-5,-80,0,-78,2,-77,4]],
+    // 非洲
+    ["#cdb98c", [-17,21,-16,15,-13,9,-8,5,0,5,5,4,9,4,9,0,12,-5,13,-12,12,-17,15,-22,17,-29,20,-35,25,-34,28,-33,32,-29,35,-24,40,-16,40,-11,43,-5,43,0,48,2,51,10,45,11,43,12,39,15,37,19,34,28,32,31,25,32,20,31,15,32,10,34,3,36,-2,35,-6,36,-10,31,-13,28]],
+    // 欧亚大陆
+    ["#c8b68a", [-6,36,-9,43,-2,43,0,46,-2,48,2,51,5,53,8,54,8,57,11,58,12,55,18,55,21,60,25,65,30,70,40,68,55,68,70,73,80,73,100,77,110,74,130,73,145,72,160,70,170,67,178,66,172,60,163,58,155,58,150,52,142,54,135,45,130,42,126,38,122,37,120,32,118,25,110,21,108,15,106,10,100,13,98,10,95,16,92,21,88,22,80,15,77,8,73,16,70,21,66,25,57,25,50,29,48,30,44,37,36,36,30,36,26,37,23,38,19,40,15,38,12,44,8,44,3,43,-2,37]],
+    // 澳大利亚
+    ["#c9ac72", [113,-22,114,-26,115,-32,118,-34,125,-32,129,-31,134,-32,138,-35,140,-38,146,-38,150,-37,153,-28,153,-25,146,-19,142,-11,136,-12,130,-11,126,-14,122,-17]],
+    // 格陵兰
+    ["#c9b78d", [-45,60,-52,64,-55,69,-60,75,-55,82,-40,83,-25,82,-20,77,-22,70,-32,68,-40,64]],
+    // 马达加斯加
+    ["#c8b183", [49,-12,50,-15,48,-20,45,-25,43,-22,44,-16,47,-13]],
+    // 日本
+    ["#c8b183", [141,45,143,42,141,39,137,36,132,33,130,31,131,34,135,37,139,41]],
+    // 不列颠
+    ["#c3b389", [-5,50,-6,55,-3,58,0,53,1,51,-2,50]],
+    // 新西兰
+    ["#c3b389", [173,-35,176,-38,178,-38,174,-41,171,-44,168,-46,166,-45,170,-42]],
+    // 苏门答腊
+    ["#c3b389", [95,5,98,2,102,-2,106,-6,103,-6,100,-2,97,3]],
+    // 加里曼丹
+    ["#c3b389", [109,2,117,4,119,0,116,-4,110,-3]],
+    // 新几内亚
+    ["#c3b389", [131,-1,138,-2,144,-3,147,-6,145,-8,140,-8,135,-4]],
+    // 爪哇
+    ["#c3b389", [105,-6,114,-8,114,-9,106,-7]]
+  ];
+
+  function buildTexture() {
+    const A = document.createElement("canvas");
+    A.width = TEXW; A.height = TEXH;
+    const g = A.getContext("2d");
+
+    // 海洋
+    const og = g.createLinearGradient(0, 0, 0, TEXH);
+    og.addColorStop(0, "#6aa3d0");
+    og.addColorStop(0.5, "#75abd7");
+    og.addColorStop(1, "#6aa3d0");
+    g.fillStyle = og;
+    g.fillRect(0, 0, TEXW, TEXH);
+
+    // 陆地
+    for (const item of LAND) {
+      const col = item[0], a = item[1];
+      g.beginPath();
+      for (let i = 0; i < a.length; i += 2) {
+        const p = px2(a[i], a[i + 1]);
+        if (i === 0) g.moveTo(p[0], p[1]); else g.lineTo(p[0], p[1]);
+      }
+      g.closePath();
+      g.fillStyle = col;
+      g.fill();
+    }
+
+    // 南极洲
+    const ant = [];
+    for (let lo = -180; lo <= 180; lo += 10) {
+      ant.push(lo, -68 + 3.5 * Math.sin(lo * 0.06) + 2 * Math.cos(lo * 0.13));
+    }
+    ant.push(180, -90, -180, -90);
+    g.beginPath();
+    for (let i = 0; i < ant.length; i += 2) {
+      const p = px2(ant[i], ant[i + 1]);
+      if (i === 0) g.moveTo(p[0], p[1]); else g.lineTo(p[0], p[1]);
+    }
+    g.closePath();
+    g.fillStyle = "#dfe7ea";
+    g.fill();
+
+    // 轻微模糊，让手工轮廓自然一些
+    const B = document.createElement("canvas");
+    B.width = TEXW; B.height = TEXH;
+    const g2 = B.getContext("2d");
+    try {
+      g2.filter = "blur(2px)";
+      g2.drawImage(A, 0, 0);
+      g2.filter = "none";
+      texData = g2.getImageData(0, 0, TEXW, TEXH).data;
+    } catch (e) {
+      try {
+        texData = A.getContext("2d").getImageData(0, 0, TEXW, TEXH).data;
+      } catch (e2) {
+        texData = null;
+      }
+    }
+    if (!texData) {
+      // 兜底：纯色贴图
+      texData = new Uint8ClampedArray(TEXW * TEXH * 4);
+      for (let i = 0; i < TEXW * TEXH; i++) {
+        texData[i * 4] = 110; texData[i * 4 + 1] = 165; texData[i * 4 + 2] = 208; texData[i * 4 + 3] = 255;
+      }
+    }
+  }
+
+  /* ================= 三维投影 ================= */
+  // 世界坐标：+Y 为北极方向；太阳在 +X 方向（相机 right 向量恒为 +X，即屏幕上始终“从右照来”）
+  function project(x, y, z, out) {
+    const vy = y * ce - z * se;
+    const vz = y * se + z * ce;
+    out[0] = cx + x * R;
+    out[1] = cy - vy * R;
+    out[2] = vz;
+    return out;
+  }
+
+  // 地球固连坐标（lat/lon，弧度）→ 世界坐标，含自转角
+  function efWorld(lat, lon, s, out) {
+    const cl = Math.cos(lat);
+    const x = cl * Math.sin(lon);
+    const y = Math.sin(lat);
+    const z = cl * Math.cos(lon);
+    const cs = Math.cos(s), sn = Math.sin(s);
+    out[0] = x * cs + z * sn;
+    out[1] = y;
+    out[2] = -x * sn + z * cs;
+    return out;
+  }
+
+  const _p = [0, 0, 0], _w = [0, 0, 0];
+
+  /* ================= 球体光栅化 ================= */
+  let buf = null, bctx = null, bufImg = null, bufPx = null, bufSR = 0;
+
+  function ensureBuf(sr) {
+    if (bufSR === sr) return;
+    bufSR = sr;
+    buf = document.createElement("canvas");
+    buf.width = sr; buf.height = sr;
+    bctx = buf.getContext("2d");
+    bufImg = bctx.createImageData(sr, sr);
+    bufPx = bufImg.data;
+  }
+
+  function drawSphere() {
+    const sr = Math.max(320, Math.min(560, Math.round(R * 2)));
+    ensureBuf(sr);
+    const half = sr * 0.5;
+    const px = bufPx, tex = texData, TW = TEXW, TH = TEXH;
+    const csi = Math.cos(spin), ssi = Math.sin(spin);
+    const ceL = ce, seL = se;
+    const AAW = 1.5 / half;
+
+    for (let j = 0; j < sr; j++) {
+      const vv = (half - (j + 0.5)) / half;
+      const rowBase = j * sr;
+      for (let i = 0; i < sr; i++) {
+        const uu = ((i + 0.5) - half) / half;
+        const o = (rowBase + i) << 2;
+        const d2 = uu * uu + vv * vv;
+        if (d2 >= 1) { px[o + 3] = 0; continue; }
+
+        const w = Math.sqrt(1 - d2);
+
+        // 世界法线（up = (0,ce,-se)，d = (0,se,ce)）
+        const Ny = ceL * vv + seL * w;
+        const Nz = ceL * w - seL * vv;
+
+        // 反自转 → 地球固连坐标
+        const ex = uu * csi - Nz * ssi;
+        const ez = uu * ssi + Nz * csi;
+
+        // 经度 → 贴图列；纬度已用 sin(lat) 等面积映射 → 直接取行
+        const lon = fastAtan2(ex, ez);
+        let col = ((lon * INV2PI + 0.5) * TW) | 0;
+        if (col < 0) col = 0; else if (col >= TW) col = TW - 1;
+        let rowv = ((1 - Ny) * 0.5 * TH) | 0;
+        if (rowv < 0) rowv = 0; else if (rowv >= TH) rowv = TH - 1;
+
+        const ti = (rowv * TW + col) << 2;
+        const tr = tex[ti], tg = tex[ti + 1], tb = tex[ti + 2];
+
+        let rr, gg, bb;
+        if (uu > AAW) {
+          const lum = 0.96 + 0.10 * w;
+          rr = tr * lum; gg = tg * lum; bb = tb * lum;
+        } else if (uu < -AAW) {
+          const lum = 0.185 + 0.10 * w;
+          rr = tr * lum + 12; gg = tg * lum + 20; bb = tb * lum + 42;
+        } else {
+          const t = (uu + AAW) / (AAW * 2);
+          const dl = 0.96 + 0.10 * w, nl = 0.185 + 0.10 * w;
+          rr = (tr * dl) * t + (tr * nl + 12) * (1 - t);
+          gg = (tg * dl) * t + (tg * nl + 20) * (1 - t);
+          bb = (tb * dl) * t + (tb * nl + 42) * (1 - t);
+        }
+
+        let a = (1 - Math.sqrt(d2)) * half * 0.9;
+        if (a > 1) a = 1;
+
+        px[o] = rr; px[o + 1] = gg; px[o + 2] = bb; px[o + 3] = a * 255;
+      }
+    }
+
+    bctx.putImageData(bufImg, 0, 0);
+    ctx.drawImage(buf, cx - R, cy - R, R * 2, R * 2);
+  }
+
+  /* ================= 背景 / 大气 ================= */
+  function drawBackground() {
+    const g = ctx.createLinearGradient(0, 0, W * 0.65, H);
+    g.addColorStop(0, "#fbfdff");
+    g.addColorStop(1, "#e7eff8");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    const rg = ctx.createRadialGradient(W * 0.99, H * 0.5, R * 0.2, W * 0.99, H * 0.5, Math.max(W, H) * 0.75);
+    rg.addColorStop(0, "rgba(255,208,120,0.30)");
+    rg.addColorStop(1, "rgba(255,208,120,0)");
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function drawAtmosphere() {
+    const g = ctx.createRadialGradient(cx, cy, R * 0.94, cx, cy, R * 1.14);
+    g.addColorStop(0, "rgba(116,182,255,0)");
+    g.addColorStop(0.42, "rgba(116,182,255,0.30)");
+    g.addColorStop(1, "rgba(116,182,255,0)");
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * 1.14, 0, TWO_PI);
+    ctx.fillStyle = g;
+    ctx.fill();
+  }
+
+  /* ================= 线性要素绘制 ================= */
+  function strokeRuns(pts, vis, color, width) {
+    ctx.beginPath();
+    let started = false;
+    for (let i = 0; i < pts.length; i++) {
+      if (vis[i]) {
+        if (!started) { ctx.moveTo(pts[i][0], pts[i][1]); started = true; }
+        else ctx.lineTo(pts[i][0], pts[i][1]);
+      } else started = false;
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.stroke();
+  }
+
+  // 经纬网
+  function drawGraticule() {
+    const segs = [];
+
+    for (let l = -180; l < 180; l += 30) {
+      const arr = [];
+      for (let la = -86; la <= 86; la += 8) {
+        efWorld(la * RAD, l * RAD, spin, _w);
+        project(_w[0], _w[1], _w[2], _p);
+        arr.push([_p[0], _p[1], _p[2] > 0 ? 1 : 0]);
+      }
+      segs.push(arr);
+    }
+    for (const la of [-60, -30, 30, 60]) {
+      const arr = [];
+      for (let lo = 0; lo <= 360; lo += 6) {
+        efWorld(la * RAD, lo * RAD, spin, _w);
+        project(_w[0], _w[1], _w[2], _p);
+        arr.push([_p[0], _p[1], _p[2] > 0 ? 1 : 0]);
+      }
+      segs.push(arr);
+    }
+
+    const paint = (color) => {
+      ctx.beginPath();
+      for (const arr of segs) {
+        let st = false;
+        for (const p of arr) {
+          if (p[2]) {
+            if (!st) { ctx.moveTo(p[0], p[1]); st = true; }
+            else ctx.lineTo(p[0], p[1]);
+          } else st = false;
+        }
+      }
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(1, R * 0.006);
+      ctx.stroke();
+    };
+
+    ctx.save();
+    ctx.beginPath(); ctx.rect(-4, -4, cx + 4, H + 8); ctx.clip();
+    paint("rgba(168,206,242,0.46)");   // 夜半球：亮蓝
+    ctx.restore();
+
+    ctx.save();
+    ctx.beginPath(); ctx.rect(cx, -4, W - cx + 4, H + 8); ctx.clip();
+    paint("rgba(38,86,126,0.34)");     // 昼半球：深蓝
+    ctx.restore();
+  }
+
+  // 赤道
+  function drawEquator() {
+    const pts = [], vis = [];
+    for (let lo = 0; lo <= 360; lo += 5) {
+      efWorld(0, lo * RAD, spin, _w);
+      project(_w[0], _w[1], _w[2], _p);
+      pts.push([_p[0], _p[1]]);
+      vis.push(_p[2] > 0);
+    }
+    strokeRuns(pts, vis, "rgba(255,255,255,0.55)", Math.max(6, R * 0.024));
+    strokeRuns(pts, vis, "#f0a03a", Math.max(3, R * 0.012));
+  }
+
+  // 地轴
+  function drawAxis() {
+    const N = 80, pts = [], vis = [];
+    for (let k = 0; k <= N; k++) {
+      const t = -1.24 + (2.48 * k / N);
+      project(0, t, 0, _p);
+      pts.push([_p[0], _p[1]]);
+      const vx = (_p[0] - cx) / R, vy = (cy - _p[1]) / R;
+      const r2 = vx * vx + vy * vy;
+      vis.push(r2 >= 1 ? true : _p[2] > Math.sqrt(1 - r2) + 1e-6);
+    }
+    strokeRuns(pts, vis, "rgba(45,62,80,0.92)", Math.max(3.4, R * 0.017));
+
+    // 两端的箭头（表示“轴”）
+    const ends = [0, N];
+    for (const eIdx of ends) {
+      if (!vis[eIdx]) continue;
+      const a = pts[eIdx], b = pts[eIdx === 0 ? 1 : N - 1];
+      let dx = a[0] - b[0], dy = a[1] - b[1];
+      const len = Math.hypot(dx, dy) || 1;
+      dx /= len; dy /= len;
+      const s = Math.max(7, R * 0.032);
+      const nx = -dy, ny = dx;
+      ctx.beginPath();
+      ctx.moveTo(a[0] + dx * s * 1.15, a[1] + dy * s * 1.15);
+      ctx.lineTo(a[0] - dx * s * 0.25 + nx * s * 0.72, a[1] - dy * s * 0.25 + ny * s * 0.72);
+      ctx.lineTo(a[0] - dx * s * 0.25 - nx * s * 0.72, a[1] - dy * s * 0.25 - ny * s * 0.72);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(45,62,80,0.92)";
+      ctx.fill();
+    }
+  }
+
+  /* ================= 阳光箭头 ================= */
+  function drawSunArrow(yy, endX, startX) {
+    ctx.beginPath();
+    ctx.moveTo(endX + 6, yy);
+    ctx.lineTo(startX, yy);
+    ctx.strokeStyle = "rgba(244,181,56,0.22)";
+    ctx.lineWidth = 15;
+    ctx.lineCap = "round";
+    ctx.stroke();
+
+    ctx.strokeStyle = "#e9a51f";
+    ctx.lineWidth = 6;
+    ctx.stroke();
+
+    const h = Math.max(9, R * 0.045), hw = h * 0.62;
+    ctx.beginPath();
+    ctx.moveTo(endX - 2, yy);
+    ctx.lineTo(endX + h * 1.5, yy - hw);
+    ctx.lineTo(endX + h * 1.5, yy + hw);
+    ctx.closePath();
+    ctx.fillStyle = "#e9a51f";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.55)";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+
+  function drawSun() {
+    const startX = W - Math.max(26, W * 0.018);
+    const fr = [-0.74, -0.37, 0, 0.37, 0.74];
+    for (const f of fr) {
+      const yy = cy + f * R;
+      const endX = cx + Math.sqrt(Math.max(0, 1 - f * f)) * R + 4;
+      if (endX > startX - 70) continue;
+      drawSunArrow(yy, endX, startX);
+    }
+    label("太阳光", startX - 6, cy - 0.74 * R - Math.max(24, R * 0.10), fsBase() * 1.08, "#b3700a", "right");
+  }
+
+  /* ================= 月球（世界坐标，绕地球公转） ================= */
+  function moonUpdate() {
+    const st = Math.sin(moonA), ct = Math.cos(moonA);
+    project(MOON_D * ct, MOON_D * st * MSI, -MOON_D * st * MCI, _p);
+    moonSX = _p[0]; moonSY = _p[1]; moonDepth = _p[2];
+    moonPix = MOON_R * R;
+    moonVA = MSI * ce + MCI * se;   // 轨道在屏幕上的竖直“压扁”系数
+  }
+
+  // 月球轨道：分前后两半绘制，后半天球被地球挡住
+  function drawOrbit(front) {
+    const N = 220;
+    ctx.beginPath();
+    let started = false;
+    for (let i = 0; i <= N; i++) {
+      const t = (i / N) * TWO_PI, st = Math.sin(t);
+      project(MOON_D * Math.cos(t), MOON_D * st * MSI, -MOON_D * st * MCI, _p);
+      const ok = front ? _p[2] > 0 : _p[2] <= 0;
+      if (ok) {
+        if (!started) { ctx.moveTo(_p[0], _p[1]); started = true; }
+        else ctx.lineTo(_p[0], _p[1]);
+      } else started = false;
+    }
+    ctx.setLineDash([Math.max(6, R * 0.045), Math.max(6, R * 0.036)]);
+    ctx.strokeStyle = front ? "rgba(56,98,142,0.44)" : "rgba(124,154,182,0.42)";
+    ctx.lineWidth = Math.max(1.4, R * 0.0072);
+    ctx.lineCap = "butt";
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // 月球本体：半个球被阳光照亮（亮面朝 +X，即屏幕右侧）
+  function drawMoon() {
+    const mr = moonPix, sx = moonSX, sy = moonSY;
+
+    const halo = ctx.createRadialGradient(sx, sy, mr * 0.85, sx, sy, mr * 2.7);
+    halo.addColorStop(0, "rgba(255,242,203,0.30)");
+    halo.addColorStop(1, "rgba(255,242,203,0)");
+    ctx.beginPath(); ctx.arc(sx, sy, mr * 2.7, 0, TWO_PI);
+    ctx.fillStyle = halo; ctx.fill();
+
+    ctx.save();
+    ctx.beginPath(); ctx.arc(sx, sy, mr, 0, TWO_PI); ctx.clip();
+    ctx.fillStyle = "#3a4259";
+    ctx.fillRect(sx - mr, sy - mr, mr * 2, mr * 2);
+    const lg = ctx.createLinearGradient(sx - mr * 0.30, 0, sx + mr * 0.55, 0);
+    lg.addColorStop(0, "rgba(250,246,232,0)");
+    lg.addColorStop(0.34, "rgba(252,249,238,0.90)");
+    lg.addColorStop(1, "rgba(255,253,246,1)");
+    ctx.fillStyle = lg;
+    ctx.fillRect(sx - mr, sy - mr, mr * 2, mr * 2);
+    ctx.restore();
+
+    ctx.beginPath(); ctx.arc(sx, sy, mr, 0, TWO_PI);
+    ctx.strokeStyle = "rgba(112,144,176,0.55)";
+    ctx.lineWidth = Math.max(1, mr * 0.08);
+    ctx.stroke();
+  }
+
+  // 月球是否还看得见（被地球完全遮住时不画标签）
+  function moonShown() {
+    if (moonDepth > 0) return true;
+    return Math.hypot(moonSX - cx, moonSY - cy) > R - moonPix;
+  }
+
+  function drawMoonLabel() {
+    const fs = fsBase() * 0.9;
+    const need = moonPix + fs * 0.85;
+    let lx, align;
+    if (moonSX + need + fs * 1.9 > W - 4) { lx = moonSX - need; align = "right"; }
+    else { lx = moonSX + need; align = "left"; }
+    const ly = Math.min(H - fs * 0.8, Math.max(fs * 0.8, moonSY - moonPix * 0.5));
+    label("月球", lx, ly, fs, "#28496f", align);
+  }
+
+  /* ================= 文字标注 ================= */
+  function fsBase() {
+    return Math.max(17, Math.min(28, R * 0.082));
+  }
+
+  function label(text, x, y, size, color, align) {
+    ctx.font = "700 " + size.toFixed(1) + 'px "PingFang SC","Microsoft YaHei",system-ui,sans-serif';
+    ctx.textAlign = align || "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.miterLimit = 2;
+    ctx.lineWidth = size * 0.42;
+    ctx.strokeStyle = "rgba(255,255,255,0.94)";
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
+  }
+
+  function drawLabels() {
+    const fs = fsBase();
+
+    // 白昼 / 黑夜
+    label("白昼", cx + R * 0.40, cy + R * 0.40, fs * 1.15, "#b45309");
+    label("黑夜", cx - R * 0.40, cy + R * 0.40, fs * 1.15, "#1e3a8a");
+
+    // 晨昏线（紧贴正中那条竖线左侧）
+    label("晨昏线", cx - Math.max(6, R * 0.03), cy + R * 0.68, fs * 1.02, "#1f2937", "right");
+
+    // 赤道
+    const eqX = Math.max(fs * 2.2, cx - R - Math.max(8, R * 0.03));
+    label("赤道", eqX, cy, fs, "#c2410c", "right");
+
+    // 地轴（标签偏到轴线左侧，避免月球经过正上方时压住文字）
+    project(0, 1.24, 0, _p);
+    const axX = Math.max(fs * 1.6, _p[0] - R * 0.22);
+    const axY = Math.max(fs, _p[1] - fs * 1.1);
+    label("地轴", axX, axY, fs, "#334155", "right");
+  }
+
+  /* ================= 主渲染 ================= */
+  function render() {
+    ce = Math.cos(elev);
+    se = Math.sin(elev);
+    moonUpdate();
+
+    drawBackground();
+    drawOrbit(false);
+    if (moonDepth <= 0) drawMoon();     // 在地球后面：先画，被球体挡住
+    drawSphere();
+    drawAtmosphere();
+    drawGraticule();
+    drawEquator();
+    drawAxis();
+    drawOrbit(true);                    // 轨道前半圈，压在地球前面
+    drawSun();
+    if (moonDepth > 0) drawMoon();
+    drawLabels();
+    if (moonShown()) drawMoonLabel();
+  }
+
+  /* ================= 尺寸 ================= */
+  function resize() {
+    const rect = stage.getBoundingClientRect();
+    W = Math.max(320, Math.round(rect.width));
+    H = Math.max(260, Math.round(rect.height));
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+
+    cv.width = Math.round(W * DPR);
+    cv.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    R = Math.max(90, Math.min(H * 0.30, (W * 0.56 - 12) / (MOON_D + MOON_R)));
+    cx = W * 0.44;
+    cy = H * 0.50;
+    dirty = true;
+  }
+
+  /* ================= 地球视角（月相）观察窗 ================= */
+  const moonView = document.getElementById("moonView");
+  const mctx = moonView.getContext("2d");
+  const phaseNameEl = document.getElementById("phaseName");
+  const phasePctEl = document.getElementById("phasePct");
+  const phaseDescEl = document.getElementById("phaseDesc");
+  let mvw = 200;
+
+  // 8 个月相 + 末尾“回到新月”，构成一个循环
+  const PS_NAMES = ["新月", "峨眉月", "上弦月", "盈凸月", "满月", "亏凸月", "下弦月", "残月", "新月"];
+  const PS_DESCS = [
+    "整个圆面都是黑的",
+    "细细的弯月，亮面朝右",
+    "右半边亮",
+    "大部分亮，右侧更亮",
+    "整个圆面都亮",
+    "大部分亮，左侧更亮",
+    "左半边亮",
+    "细细的弯月，亮面朝左",
+    "整个圆面都是黑的"
+  ];
+  const PS_DEGS = [0, 45, 90, 135, 180, 225, 270, 315, 360];
+  const psItems = [];
+
+  function phaseIndexOf(d) {
+    if (d < 13) return 0;
+    if (d < 78) return 1;
+    if (d < 102) return 2;
+    if (d < 167) return 3;
+    if (d < 193) return 4;
+    if (d < 258) return 5;
+    if (d < 282) return 6;
+    if (d < 347) return 7;
+    return 8;                  // 即将回到新月：高亮循环条末端那一格
+  }
+
+  // 变化条里的小月相
+  function paintMiniMoon(cnv, a) {
+    const S = 96, g = cnv.getContext("2d");
+    cnv.width = S;
+    cnv.height = S;
+    const c = S / 2, r = S / 2 - 7;
+
+    const dg = g.createRadialGradient(c - r * 0.32, c - r * 0.36, r * 0.08, c, c, r);
+    dg.addColorStop(0, "#3b4560");
+    dg.addColorStop(1, "#1b2233");
+    g.beginPath(); g.arc(c, c, r, 0, TWO_PI); g.fillStyle = dg; g.fill();
+
+    const side = Math.sin(a) >= 0 ? 1 : -1;
+    litPath(g, c, c, r, a);
+    const lg = g.createRadialGradient(
+      c + side * r * 0.26, c - r * 0.30, r * 0.06,
+      c, c, r * 1.2
+    );
+    lg.addColorStop(0, "#fffdf4");
+    lg.addColorStop(0.6, "#f4eccf");
+    lg.addColorStop(1, "#d8c8a1");
+    g.fillStyle = lg;
+    g.fill();
+
+    g.beginPath(); g.arc(c, c, r, 0, TWO_PI);
+    g.strokeStyle = "rgba(31,111,168,0.42)";
+    g.lineWidth = 1.6;
+    g.stroke();
+  }
+
+  function buildPhaseStrip() {
+    const inner = document.getElementById("psInner");
+    for (let i = 0; i < PS_NAMES.length; i++) {
+      if (i > 0) {
+        const ar = document.createElement("span");
+        ar.className = "ps-arrow";
+        ar.textContent = "›";
+        ar.setAttribute("aria-hidden", "true");
+        inner.appendChild(ar);
+      }
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "ps-item";
+      b.setAttribute("role", "listitem");
+      b.setAttribute("aria-label", "把月球移到" + PS_NAMES[i] + "的位置");
+      b.title = "把月球移到「" + PS_NAMES[i] + "」的位置（" + PS_DESCS[i] + "）";
+
+      const cnv = document.createElement("canvas");
+      paintMiniMoon(cnv, (PS_DEGS[i] % 360) * RAD);
+
+      const sp = document.createElement("span");
+      sp.textContent = PS_NAMES[i];
+
+      b.appendChild(cnv);
+      b.appendChild(sp);
+      b.addEventListener("click", () => {
+        moonA = (PS_DEGS[i] % 360) * RAD;
+        syncPhase();
+        dirty = true;
+      });
+
+      inner.appendChild(b);
+      psItems.push(b);
+    }
+  }
+
+  // 画出“被照亮的部分”的轮廓：外缘半圆 + 明暗界线（半椭圆）
+  function litPath(g, x, y, r, a) {
+    const c = Math.cos(a), st = Math.sin(a);
+    const b = Math.max(0.0001, Math.abs(c) * r);
+    const side = st >= 0 ? 1 : -1;          // 亮面在屏幕的哪一侧
+    g.save();
+    g.translate(x, y);
+    if (side < 0) g.scale(-1, 1);
+    g.beginPath();
+    g.arc(0, 0, r, -HALF_PI, HALF_PI, false);
+    g.ellipse(0, 0, b, r, 0, HALF_PI, -HALF_PI, c > 0);
+    g.closePath();
+    g.restore();
+    return side;
+  }
+
+  function drawPhaseWindow() {
+    const s = mvw;
+    if (s < 20) return;
+    const g = mctx;
+    g.clearRect(0, 0, s, s);
+    const ccx = s / 2, ccy = s / 2, R0 = s / 2 - 1;
+
+    // 夜空
+    const sky = g.createRadialGradient(ccx, ccy * 0.72, R0 * 0.08, ccx, ccy, R0);
+    sky.addColorStop(0, "#1d2d4c");
+    sky.addColorStop(0.55, "#111d35");
+    sky.addColorStop(1, "#070c18");
+    g.beginPath(); g.arc(ccx, ccy, R0, 0, TWO_PI);
+    g.fillStyle = sky; g.fill();
+
+    // 星星（固定分布，每次重绘都一样）
+    let seed = 20240501;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    g.fillStyle = "#ffffff";
+    for (let i = 0; i < 46; i++) {
+      const x = rnd(), y = rnd(), rr = 0.4 + rnd() * 1.0, al = 0.18 + rnd() * 0.55;
+      const dx = x - 0.5, dy = y - 0.5, d2 = dx * dx + dy * dy;
+      if (d2 > 0.215 || d2 < 0.062) continue;
+      g.globalAlpha = al;
+      g.beginPath(); g.arc(x * s, y * s, rr, 0, TWO_PI); g.fill();
+    }
+    g.globalAlpha = 1;
+
+    const mr = R0 * 0.44;
+
+    // 暗面（略带地照）
+    const dg = g.createRadialGradient(ccx, ccy, mr * 0.2, ccx, ccy, mr);
+    dg.addColorStop(0, "#2d3551");
+    dg.addColorStop(1, "#20273c");
+    g.beginPath(); g.arc(ccx, ccy, mr, 0, TWO_PI);
+    g.fillStyle = dg; g.fill();
+
+    // 亮面
+    const side = litPath(g, ccx, ccy, mr, moonA);
+    const lg = g.createRadialGradient(
+      ccx + side * mr * 0.30, ccy - mr * 0.28, mr * 0.08,
+      ccx + side * mr * 0.15, ccy, mr * 1.35
+    );
+    lg.addColorStop(0, "#fffef8");
+    lg.addColorStop(0.55, "#f7f0da");
+    lg.addColorStop(1, "#ddd0ac");
+    g.fillStyle = lg;
+    g.fill();
+
+    // 月海（很淡的斑块，边缘柔化）
+    g.save();
+    litPath(g, ccx, ccy, mr, moonA);
+    g.clip();
+    const maria = [[-0.28, -0.30, 0.30], [0.16, -0.06, 0.23], [-0.08, 0.34, 0.20], [0.32, 0.28, 0.16]];
+    for (let i = 0; i < maria.length; i++) {
+      const m = maria[i];
+      const mx = ccx + m[0] * mr, my = ccy + m[1] * mr, mrad = m[2] * mr;
+      const mg = g.createRadialGradient(mx, my, 0, mx, my, mrad);
+      mg.addColorStop(0, "rgba(172,160,128,0.22)");
+      mg.addColorStop(0.55, "rgba(172,160,128,0.13)");
+      mg.addColorStop(1, "rgba(172,160,128,0)");
+      g.fillStyle = mg;
+      g.beginPath(); g.arc(mx, my, mrad, 0, TWO_PI); g.fill();
+    }
+    g.restore();
+
+    // 月球轮廓 + 外框
+    g.beginPath(); g.arc(ccx, ccy, mr, 0, TWO_PI);
+    g.strokeStyle = "rgba(178,200,226,0.30)";
+    g.lineWidth = Math.max(1, mr * 0.016);
+    g.stroke();
+
+    g.beginPath(); g.arc(ccx, ccy, R0, 0, TWO_PI);
+    g.strokeStyle = "rgba(150,180,210,0.45)";
+    g.lineWidth = 2;
+    g.stroke();
+  }
+
+  function resizeMoonView() {
+    const rect = moonView.getBoundingClientRect();
+    const cssW = Math.round(rect.width);
+    if (cssW < 40) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    mvw = cssW;
+    moonView.width = Math.round(cssW * dpr);
+    moonView.height = Math.round(cssW * dpr);
+    mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawPhaseWindow();
+  }
+
+  function syncPhase() {
+    let d = (moonA / RAD) % 360;
+    if (d < 0) d += 360;
+    const k = (1 - Math.cos(moonA)) / 2;
+    const idx = phaseIndexOf(d);
+    phaseNameEl.textContent = PS_NAMES[idx];
+    phaseDescEl.textContent = PS_DESCS[idx];
+    phasePctEl.textContent = "照亮 " + Math.round(k * 100) + "%";
+    moonRot.value = d.toFixed(1);
+    for (let i = 0; i < psItems.length; i++) {
+      psItems[i].classList.toggle("active", i === idx);
+    }
+    drawPhaseWindow();
+  }
+
+  /* ================= 交互 ================= */
+  const btnPlay = document.getElementById("btnPlay");
+  const btnPause = document.getElementById("btnPause");
+  const btnReset = document.getElementById("btnReset");
+  const btnSide = document.getElementById("btnSide");
+  const btnTop = document.getElementById("btnTop");
+  const rot = document.getElementById("rot");
+  const degOut = document.getElementById("degOut");
+  const moonRot = document.getElementById("moonRot");
+
+  function syncButtons() {
+    btnPlay.classList.toggle("active", playing);
+    btnPause.classList.toggle("active", !playing);
+  }
+
+  function syncSlider() {
+    let d = (spin / RAD) % 360;
+    if (d < 0) d += 360;
+    rot.value = d.toFixed(1);
+    degOut.textContent = Math.round(d) + "°";
+  }
+
+  function play() { playing = true; syncButtons(); }
+  function pause() { playing = false; syncButtons(); }
+
+  function reset() {
+    playing = false;
+    spin = 0;
+    moonA = MOON_INIT;
+    elev = INIT_ELEV;
+    elevTarget = INIT_ELEV;
+    syncButtons();
+    syncSlider();
+    syncPhase();
+    dirty = true;
+  }
+
+  btnPlay.addEventListener("click", play);
+  btnPause.addEventListener("click", pause);
+  btnReset.addEventListener("click", reset);
+  btnSide.addEventListener("click", () => { elevTarget = ELEV_MIN; });
+  btnTop.addEventListener("click", () => { elevTarget = ELEV_MAX; });
+
+  rot.addEventListener("input", () => {
+    playing = false;
+    syncButtons();
+    spin = (parseFloat(rot.value) || 0) * RAD;
+    degOut.textContent = Math.round(parseFloat(rot.value) || 0) + "°";
+    dirty = true;
+  });
+
+  moonRot.addEventListener("input", () => {
+    moonA = (parseFloat(moonRot.value) || 0) * RAD;
+    syncPhase();
+    dirty = true;
+  });
+
+  // 拖动：按住地球上下拖动 → 只改变“从哪里看”（仰角）；
+  //       按住月球拖动 → 改变公转角，宇宙视角与观察窗同时变化
+  let dragMode = null, lastY = 0, grabOffset = 0;
+
+  function canvasPoint(e) {
+    const r = cv.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  }
+
+  // 把指针位置换算成“轨道角”（轨道在屏幕上是椭圆，需要反向压扁）
+  function pointerMoonAngle(e) {
+    const p = canvasPoint(e);
+    const a = MOON_D * R;
+    const b = Math.max(a * Math.abs(moonVA), a * 0.34);
+    return Math.atan2(-(p[1] - cy) / b, (p[0] - cx) / a);
+  }
+
+  cv.addEventListener("pointerdown", (e) => {
+    const p = canvasPoint(e);
+    moonUpdate();
+    const hitMoon = Math.hypot(p[0] - moonSX, p[1] - moonSY) < Math.max(30, moonPix * 1.8);
+    if (hitMoon) {
+      dragMode = "moon";
+      grabOffset = moonA - pointerMoonAngle(e);
+    } else {
+      dragMode = "view";
+      lastY = p[1];
+    }
+    cv.style.cursor = "grabbing";
+    try { cv.setPointerCapture(e.pointerId); } catch (err) { }
+  });
+
+  cv.addEventListener("pointermove", (e) => {
+    if (!dragMode) return;
+    if (dragMode === "moon") {
+      moonA = pointerMoonAngle(e) + grabOffset;
+      moonA = ((moonA % TWO_PI) + TWO_PI) % TWO_PI;
+      syncPhase();
+      dirty = true;
+      return;
+    }
+    const p = canvasPoint(e);
+    const dy = p[1] - lastY;
+    lastY = p[1];
+    elev += dy * 0.0038;
+    if (elev < ELEV_MIN) elev = ELEV_MIN;
+    if (elev > ELEV_MAX) elev = ELEV_MAX;
+    elevTarget = elev;
+    dirty = true;
+  });
+  const endDrag = (e) => {
+    if (!dragMode) return;
+    dragMode = null;
+    cv.style.cursor = "grab";
+    try { cv.releasePointerCapture(e.pointerId); } catch (err) { }
+  };
+  cv.addEventListener("pointerup", endDrag);
+  cv.addEventListener("pointercancel", endDrag);
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space") { e.preventDefault(); playing ? pause() : play(); }
+    else if (e.key === "r" || e.key === "R") reset();
+    else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      playing = false;
+      syncButtons();
+      spin += (e.key === "ArrowLeft" ? -1 : 1) * 3 * RAD;
+      syncSlider();
+      dirty = true;
+    } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      e.preventDefault();
+      moonA += (e.key === "ArrowUp" ? 1 : -1) * 3 * RAD;
+      moonA = ((moonA % TWO_PI) + TWO_PI) % TWO_PI;
+      syncPhase();
+      dirty = true;
+    }
+  });
+
+  /* ================= 主循环 ================= */
+  let lastT = 0;
+  function tick(t) {
+    const dt = lastT ? Math.min(0.06, (t - lastT) / 1000) : 0;
+    lastT = t;
+
+    if (playing) {
+      spin += dt * SPEED;
+      if (spin >= TWO_PI) spin -= TWO_PI * Math.floor(spin / TWO_PI);
+      syncSlider();
+      dirty = true;
+    }
+
+    if (Math.abs(elevTarget - elev) > 1e-4) {
+      elev += (elevTarget - elev) * Math.min(1, dt * 12);
+      dirty = true;
+    }
+
+    if (dirty) {
+      render();
+      dirty = false;
+    }
+    requestAnimationFrame(tick);
+  }
+
+  /* ================= 启动 ================= */
+  const moonWinEl = document.getElementById("moonWin");
+  const ro = new ResizeObserver(() => { resize(); resizeMoonView(); });
+  ro.observe(stage);
+  ro.observe(moonWinEl);
+  window.addEventListener("resize", () => { resize(); resizeMoonView(); });
+
+  buildTexture();
+  buildPhaseStrip();
+  resize();
+  syncButtons();
+  syncSlider();
+  resizeMoonView();
+  syncPhase();
+  render();
+  requestAnimationFrame(tick);
+
+})();
+</script>
+</body>
+</html>

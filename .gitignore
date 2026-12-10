@@ -1,0 +1,11 @@
+# 系统与临时文件
+Thumbs.db
+desktop.ini
+.DS_Store
+~$*
+*.tmp
+*.swp
+
+# 临时调试产物
+_*.js
+*.log
